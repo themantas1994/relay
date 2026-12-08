@@ -14,9 +14,9 @@ final class TeamTurn {
     void cancel() { cancelled = true; }
 
     String runCommand(Session session, String command, String prompt) throws Exception {
-        return runCommand(session,command,prompt,5);
+        return runCommand(session,command,prompt,5,null);
     }
-    String runCommand(Session session,String command,String prompt,int timeoutMinutes) throws Exception {
+    String runCommand(Session session,String command,String prompt,int timeoutMinutes,AgentStream stream) throws Exception {
         byte[] input = prompt.getBytes(StandardCharsets.UTF_8);
         if (input.length > 512 * 1024) throw new IOException("Thread is full. Start a new discussion.");
         ChannelExec channel = (ChannelExec)session.openChannel("exec");
@@ -25,7 +25,7 @@ final class TeamTurn {
         try {
             channel.setCommand(command);
             channel.setInputStream(new ByteArrayInputStream(input));
-            channel.setOutputStream(reply);
+            channel.setOutputStream(stream==null ? reply : stream);
             channel.setErrStream(diagnostics);
             if (cancelled) throw new IOException("Discussion stopped.");
             channel.connect(15000);
@@ -38,6 +38,7 @@ final class TeamTurn {
             }
             if (channel.getExitStatus() != 0)
                 throw new IOException("CLI exit " + channel.getExitStatus() + ". " + diagnostics.text());
+            if (stream!=null) return stream.result();
             if (reply.overflow) throw new IOException("Output exceeded 128 KiB. Start a more focused discussion.");
             String message = reply.text();
             if (message.isEmpty()) throw new IOException("The CLI returned an empty reply.");

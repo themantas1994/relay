@@ -1,6 +1,40 @@
 'use strict';
 
 let snapshot = {}, chatError = '', sending = false, renderedMessages = '';
+let activityVersion = '';
+function elapsed(ms) {
+  const seconds=Math.max(0,Math.floor(ms/1000));
+  return seconds<60 ? seconds+'s' : Math.floor(seconds/60)+'m '+seconds%60+'s';
+}
+function renderActivity() {
+  const events=snapshot.activity || [];
+  const last=events[events.length-1];
+  $('activityFeed').hidden=!last;
+  const running=snapshot.phase==='running' && snapshot.turnStart>0;
+  $('activityClock').hidden=!running;
+  if(running) {
+    const now=Date.now();
+    $('activityClock').textContent='Turn '+elapsed(now-snapshot.turnStart)+(last?' · Last update '+elapsed(now-last.at)+' ago':'');
+  }
+  const version=JSON.stringify(events);
+  if(version===activityVersion) return;
+  activityVersion=version;
+  $('activityLatest').textContent=last ? last.agent+' · '+last.detail : '';
+  const list=$('activityList');
+  const atEnd=list.scrollHeight-list.scrollTop-list.clientHeight<40;
+  list.replaceChildren();
+  for(const entry of events) {
+    const row=document.createElement('li'), when=document.createElement('time'), text=document.createElement('span');
+    const date=new Date(entry.at);
+    when.textContent=date.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    text.textContent=entry.agent+' · '+entry.detail;
+    row.append(when,text);list.append(row);
+  }
+  if(atEnd) list.scrollTop=list.scrollHeight;
+}
+$('activityFeed').ontoggle=()=>{
+  if($('activityFeed').open) $('activityList').scrollTop=$('activityList').scrollHeight;
+};
 function chatRunning() { return sending || snapshot.phase === 'running'; }
 function defaultRoster() {
   return {limit:12,members:[{name:'Codex',provider:0},{name:'Claude Code',provider:1}]};
@@ -15,6 +49,7 @@ function clearTeam() {
 function refreshChat(force=false) {
   if (!online || page!=='team') return;
   snapshot=JSON.parse(Relay.chat() || '{}');
+  renderActivity();
   const log=snapshot.messages || [];
   const signature=JSON.stringify(log);
   if (signature!==renderedMessages || force) {

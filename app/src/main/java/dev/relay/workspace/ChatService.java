@@ -22,9 +22,27 @@ public final class ChatService extends Service {
         final JSONObject log;
         final TeamTurn call = new TeamTurn();
         final int limit;
+        final JSONArray activity;
+        String speaker="";
+        long turnStart;
+        synchronized void beginTurn(String name) {
+            speaker=name;
+            turnStart=System.currentTimeMillis();
+            record("Starting CLI");
+        }
+        synchronized void record(String detail) {
+            try {
+                activity.put(new JSONObject().put("at",System.currentTimeMillis()).put("agent",speaker).put("detail",detail));
+                while (activity.length()>80) activity.remove(0);
+            } catch(JSONException ex) { throw new IllegalStateException(ex); }
+        }
+        synchronized void snapshot(JSONObject into) throws JSONException {
+            into.put("activity",new JSONArray(activity.toString())).put("turnStart",turnStart);
+        }
         volatile boolean pause, detached;
         Run(String k, String m, Session s, JSONArray people, List<String> cmds, JSONObject state, int max) {
             key=k; mode=m; session=s; members=people; commands=cmds; log=state; limit=max;
+            activity=state.optJSONArray("activity")==null?new JSONArray():state.optJSONArray("activity");
         }
     }
     static SharedPreferences store(Context c) { return c.getSharedPreferences("projectChats", MODE_PRIVATE); }
@@ -40,6 +58,7 @@ public final class ChatService extends Service {
     }
     static synchronized JSONObject read(Context c,String key) throws JSONException {
         JSONObject log = new JSONObject(store(c).getString(key,"{}"));
+        if (active!=null && active.key.equals(key)) active.snapshot(log);
         if (log.optString("phase").equals("running") && (active == null || !active.key.equals(key))) {
             log.put("phase","paused").put("status","Android interrupted the run. Review the files and resume when ready.");
         }
@@ -58,6 +77,7 @@ public final class ChatService extends Service {
         }
     }
     static void save(Context c,Run r,String phase,String status) throws JSONException {
+        r.snapshot(r.log);
         r.log.put("phase",phase).put("status",status).put("mode",r.mode);
         if (!store(c).edit().putString(r.key,r.log.toString()).commit())
             throw new IllegalStateException("Could not save chat history.");
@@ -101,7 +121,12 @@ public final class ChatService extends Service {
             ChatLoop.run(r.log,r.members,r.mode,r.limit,new ChatLoop.Driver() {
                 public boolean paused() { return r.pause; }
                 public String call(int index,String prompt) throws Exception {
-                    return r.call.runCommand(r.session,r.commands.get(index),prompt,30);
+                    JSONObject member=r.members.getJSONObject(index);
+                    r.beginTurn(member.getString("name"));
+                    AgentStream stream=new AgentStream(member.getInt("provider"),r::record);
+                    String result=r.call.runCommand(r.session,r.commands.get(index),prompt,30,stream);
+                    r.record("Turn finished");
+                    return result;
                 }
                 public void state(String phase,String detail) throws Exception { save(ChatService.this,r,phase,detail); }
             });

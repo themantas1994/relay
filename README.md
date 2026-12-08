@@ -37,6 +37,8 @@ Connect and type a task in **Project chat**. **Code** lets the two leads edit an
 
 Open **Agents** to set each lead's model ID or alias and reasoning effort. Blank fields use the CLI defaults. Add a named subagent, select its provider and enter a role such as reviewing tests. Each subagent gets its own CLI invocation and reads the project chat. Configuration changes apply on the next run. Model availability and supported efforts depend on your account and CLI version. The default budget is twelve turns per run.
 
+In project chat, **Agent activity** shows the latest CLI event as it arrives. Expand it for the most recent 80 timestamped entries, including tool calls, file changes, command completion and handoffs between named agents. The turn timer and time since the last update keep counting during quiet periods. Activity is separate from the conversation sent to the agents.
+
 You can switch apps or lock the phone during a run. Keep Termux (or your remote SSH host) and the network available. Android displays a quiet ongoing foreground-service notification. Enable attention notifications to get an alert for a required decision, CLI failure or exhausted turn budget. Routine replies and successful completion are silent. Android power controls, force-stop, connectivity loss and foreground-service time limits can interrupt work. Chat history and the last completed turn are saved on the phone for each connection and repository set. Reconnect and use **Resume** after checking any partial changes.
 
 Use **Workbench** to open an individual terminal or sign in. Use **Repos & skills** in chat to change repositories or choose resources.

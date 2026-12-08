@@ -147,7 +147,7 @@ def launch(repos, items, config, phone, agent, mode, task):
     names = ["codex","claude"]
     args = [names[agent]]
     if agent == 0 and mode in ("team","implement"):
-        args.append("exec")
+        args += ["exec","--json"]
     profile = config.get("_agent",{})
     model = profile.get("model","").strip()
     effort = profile.get("effort","")
@@ -193,7 +193,7 @@ def launch(repos, items, config, phone, agent, mode, task):
         if agent == 0:
             args += ["--sandbox","workspace-write" if mode == "implement" else "read-only","-"]
         else:
-            args += ["-p","--output-format","text"]
+            args += ["-p","--verbose","--output-format","stream-json"]
             args += ["--permission-mode","acceptEdits"] if mode == "implement" else ["--tools","Read,Grep,Glob"]
         if text:
             # Combine the shared context with the original thread on stdin.

@@ -6,8 +6,8 @@ android {
         applicationId 'dev.relay.workspace'
         minSdk 28
         targetSdk 35
-        versionCode 7
-        versionName '1.6'
+        versionCode 8
+        versionName '1.7'
     }
 }
 dependencies { implementation files('libs/jsch-0.2.21.jar') }

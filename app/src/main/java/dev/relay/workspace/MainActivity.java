@@ -182,6 +182,8 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public boolean notificationLaunch() {
             boolean open=openChatOnConnect; openChatOnConnect=false; return open;
         }
+        @JavascriptInterface public String standardModel(int provider) { return AgentDefaults.model(provider); }
+        @JavascriptInterface public String standardEffort() { return AgentDefaults.EFFORT; }
         @JavascriptInterface public String roster() { return prefs.getString("roster:"+chatKey(),"{}"); }
         @JavascriptInterface public void saveRoster(String value) {
             prefs.edit().putString("roster:"+chatKey(),value).apply();
@@ -316,9 +318,13 @@ public final class MainActivity extends Activity {
                             JSONObject m=people.getJSONObject(i);
                             if (!m.optBoolean("specialist") && m.getInt("provider")==id) profile=m;
                         }
-                        command=workspace.isEmpty() && profile.optString("model").isEmpty() && profile.optString("effort").isEmpty()
-                            ? HostConnection.command(directory,id)+(task.isEmpty()?"":" -- "+quote(task))
-                            : agentCommand(id,profile,"work",task);
+                        if (workspace.isEmpty()) {
+                            AgentDefaults.apply(profile,id);
+                            String effort=profile.getString("effort");
+                            command=HostConnection.command(directory,id)+" --model "+quote(profile.getString("model"))
+                                +(id==0 ? " -c "+quote("model_reasoning_effort="+JSONObject.quote(effort)) : " --effort "+quote(effort))
+                                +(task.isEmpty()?"":" -- "+quote(task));
+                        } else command=agentCommand(id,profile,"work",task);
                     }
                 } catch (Exception ex) {
                     terminals[id] = null; event("ended", id, ex.toString()); return;
@@ -395,7 +401,7 @@ public final class MainActivity extends Activity {
     }
     private String agentCommand(int id,JSONObject member,String action,String task) throws Exception {
         JSONObject config=workspace.isEmpty()?new JSONObject().put("base",directory):new JSONObject(workspace);
-        config.put("_agent",member);
+        config.put("_agent",AgentDefaults.apply(member,id));
         return projectCommand("run",config.toString(),phoneConnection)+" "+id+" "+action+" "+quote(task);
     }
     @Override protected void onNewIntent(android.content.Intent intent) {

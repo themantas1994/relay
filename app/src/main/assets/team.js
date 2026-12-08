@@ -41,7 +41,12 @@ function defaultRoster() {
 }
 function roster() {
   const saved=JSON.parse(Relay.roster() || '{}');
-  return saved.members ? saved : defaultRoster();
+  const cfg=saved.members ? saved : defaultRoster();
+  for (const member of cfg.members) {
+    if (!member.model) member.model=Relay.standardModel(member.provider);
+    if (!member.effort) member.effort=Relay.standardEffort();
+  }
+  return cfg;
 }
 function clearTeam() {
   snapshot={}; chatError=''; sending=false; renderedMessages=''; $('messages').replaceChildren(); $('topic').value='';
@@ -115,15 +120,15 @@ function profileRow(m) {
   provider.className='provider';provider.disabled=!m.specialist;field(box,'Provider',provider);
   const name=document.createElement('input');name.className='memberName';name.value=m.name;name.required=true;name.maxLength=48;
   if (m.specialist) field(box,'Name',name); else {name.hidden=true;box.append(name);}
-  const model=document.createElement('input');model.className='model';model.value=m.model || '';model.placeholder='CLI default or model ID';model.maxLength=128;model.pattern='[a-zA-Z0-9][a-zA-Z0-9._:/\\-]*';field(box,'Model',model);
+  const model=document.createElement('input');model.className='model';model.value=m.model || Relay.standardModel(m.provider);model.placeholder=Relay.standardModel(m.provider);model.maxLength=128;model.pattern='[a-zA-Z0-9][a-zA-Z0-9._:/\\-]*';field(box,'Model',model);
   const effort=document.createElement('select');effort.className='effort';
   function levels(v) {
-    effort.replaceChildren(new Option('CLI default',''));
+    effort.replaceChildren();
     for(const level of (provider.value==='0'?['low','medium','high','xhigh']:['low','medium','high','xhigh','max'])) effort.add(new Option(level,level));
-    effort.value=v || '';
+    effort.value=v || Relay.standardEffort();
   }
   const suggest=()=>model.setAttribute('list',provider.value==='0'?'codexModels':'claudeModels');
-  suggest();levels(m.effort);provider.onchange=()=>{levels('');model.value='';suggest();};field(box,'Effort',effort);
+  suggest();levels(m.effort);provider.onchange=()=>{levels('');model.value=model.placeholder=Relay.standardModel(Number(provider.value));suggest();};field(box,'Effort',effort);
   const role=document.createElement('input');role.className='role';role.value=m.role || '';role.maxLength=500;role.placeholder='e.g. Review tests and edge cases';field(box,'Role',role);
   if(m.specialist){role.required=true;const remove=button('Remove subagent',()=>box.remove());remove.type='button';box.append(remove);}
   $('profiles').append(box);

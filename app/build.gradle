@@ -1,0 +1,13 @@
+plugins { id 'com.android.application' version '8.7.3' }
+android {
+    namespace 'dev.relay.workspace'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'dev.relay.workspace'
+        minSdk 28
+        targetSdk 35
+        versionCode 6
+        versionName '1.5'
+    }
+}
+dependencies { implementation files('libs/jsch-0.2.21.jar') }
